@@ -15,6 +15,7 @@ Dil modelleri ham metni doğrudan değil, sayısal kimliklere (token ID) dönü�
 Modelin tanıyabildiği toplam benzersiz token sayısıdır.
 - Karakter düzeyindeki küçük veri setlerinde birkaç onluk bir değerken, GPT-2 BPE için gerçek değer `50257`'dir.
 - `model.py` ve `train.py` içinde sıfırdan eğitim yapılırken GPU donanım verimliliği (tensör çekirdeklerinin 64'ün katlarıyla daha hızlı çalışması) için `50304` değerine yuvarlanır.
+- **Sayısal ID Aralığı:** İndeksleme `0`'dan başladığı için bir tokenın sayısal ID'si en fazla `vocab_size - 1` olabilir (ör. GPT-2'de `0`–`50256`, `shakespeare_char`'da `0`–`64`). `50304`'e yuvarlama yapıldığında `50257`–`50303` arasındaki ek satırlar yalnızca donanım hizalaması (padding) içindir, gerçek bir tokene karşılık gelmez.
 - **Diğer modellerden örnekler:** Modern modellerde çok dilli desteği ve kod verimliliğini artırmak için sözlük boyutları giderek büyümüştür:
 
 | Model / Aile | `vocab_size` | Tokenizasyon Yöntemi |
@@ -59,6 +60,7 @@ Ayrık token kimliklerini (sözlükteki her parçaya karşılık gelen benzersiz
 - **`wte` (Word Token Embedding):** Her token ID'sini `n_embd` boyutlu bir vektöre eşleyen arama tablosu (`nn.Embedding(vocab_size, n_embd)`).
 - **`wpe` (Word Position Embedding):** Dizideki her pozisyonu (`0` ile `block_size - 1` arası) `n_embd` boyutlu bir vektöre eşler; böylece model kelimelerin sırasını öğrenir.
 - **`n_embd`:** Her token temsilinin vektör uzunluğudur (ör. GPT-2 124M için `768`).
+- **Neden ikisi de gereklidir?** Transformer tüm tokenları aynı anda (paralel) işlediği için doğal olarak sıra bilgisinden yoksundur. Token ID kelimenin sözlükteki sabit *"kimliği"*, sıra konumu ise cümledeki *"adresi"*dir. Konum bilgisi olmasaydı model `"Ali Veli'yi aradı"` ile `"Veli Ali'yi aradı"` cümlelerini ayırt edemezdi. `model.py` içinde `tok_emb + pos_emb` toplanarak modele hem *ne* söylendiği hem de *hangi sırayla* söylendiği birlikte verilir.
 
 ### 5. Yığın ve Yığın Boyutu (`batch`, `batch_size`, `micro-batch`)
 Modelin tek bir adımda paralel olarak işlediği girdi-hedef dizi çifti sayısıdır. `get_batch()` fonksiyonu veri setinden rastgele `batch_size` adet `block_size` uzunluğunda parça (`X`) ve bir token sağa kaydırılmış hedefler (`Y`) üretir. Gradyan biriktirme kullanıldığında `batch_size`, her mikro adımdaki **micro-batch** boyutunu ifade eder.
