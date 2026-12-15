@@ -21,7 +21,7 @@ for arg in sys.argv[1:]:
     if '=' not in arg:
         # bunun bir yapılandırma dosyasının adı olduğunu varsay
         assert not arg.startswith('--')
-        config_file = arg
+        config_file = arg # komut satırından gelen yapılandırma dosyasının yolu
         print(f"Overriding config with {config_file}:")
         with open(config_file) as f:
             print(f.read())
@@ -29,12 +29,12 @@ for arg in sys.argv[1:]:
     else:
         # bunun bir --anahtar=değer argümanı olduğunu varsay
         assert arg.startswith('--')
-        key, val = arg.split('=')
+        key, val = arg.split('=') # key: yapılandırma değişken adı, val: atanacak ham metin değeri
         key = key[2:]
         if key in globals():
             try:
                 # değerlendirmeyi (eval) dene (örn. bool, sayı vb. ise)
-                attempt = literal_eval(val)
+                attempt = literal_eval(val) # val değerinin Python türüne (int, float, bool vb.) dönüştürülmüş hali
             except (SyntaxError, ValueError):
                 # hata verirse, doğrudan string olarak kullan
                 attempt = val

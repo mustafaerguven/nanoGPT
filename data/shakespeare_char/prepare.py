@@ -10,38 +10,38 @@ import requests
 import numpy as np
 
 # tiny shakespeare veri setini indir
-input_file_path = os.path.join(os.path.dirname(__file__), 'input.txt')
+input_file_path = os.path.join(os.path.dirname(__file__), 'input.txt') # ham metin dosyasının yerel disk yolu
 if not os.path.exists(input_file_path):
-    data_url = 'https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt'
+    data_url = 'https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt' # veri setinin indirileceği kaynak URL
     with open(input_file_path, 'w', encoding='utf-8') as f:
         f.write(requests.get(data_url).text)
 
 with open(input_file_path, 'r', encoding='utf-8') as f:
-    data = f.read()
+    data = f.read() # tüm Shakespeare metnini tutan ham karakter dizisi
 print(f"length of dataset in characters: {len(data):,}")
 
 # bu metinde geçen tüm benzersiz karakterleri al
-chars = sorted(list(set(data)))
-vocab_size = len(chars)
+chars = sorted(list(set(data))) # veri setindeki benzersiz karakterlerin sıralı listesi
+vocab_size = len(chars) # sözlükteki toplam benzersiz karakter sayısı
 print("all the unique characters:", ''.join(chars))
 print(f"vocab size: {vocab_size:,}")
 
 # karakterlerden tam sayılara bir eşleme (mapping) oluştur
-stoi = { ch:i for i,ch in enumerate(chars) }
-itos = { i:ch for i,ch in enumerate(chars) }
+stoi = { ch:i for i,ch in enumerate(chars) } # karakterden tam sayı ID'sine eşleme sözlüğü
+itos = { i:ch for i,ch in enumerate(chars) } # tam sayı ID'sinden karaktere eşleme sözlüğü
 def encode(s):
     return [stoi[c] for c in s] # kodlayıcı (encoder): bir string alır, tam sayı listesi döndürür
 def decode(l):
     return ''.join([itos[i] for i in l]) # kod çözücü (decoder): bir tam sayı listesi alır, string döndürür
 
 # eğitim ve test (doğrulama) bölümlerini oluştur
-n = len(data)
-train_data = data[:int(n*0.9)]
-val_data = data[int(n*0.9):]
+n = len(data) # metnin toplam karakter uzunluğu
+train_data = data[:int(n*0.9)] # ilk %90'lık eğitim bölümü metni
+val_data = data[int(n*0.9):] # son %10'luk doğrulama bölümü metni
 
 # her ikisini de tam sayılara kodla
-train_ids = encode(train_data)
-val_ids = encode(val_data)
+train_ids = encode(train_data) # eğitim metninin karakter ID listesi
+val_ids = encode(val_data) # doğrulama metninin karakter ID listesi
 print(f"train has {len(train_ids):,} tokens")
 print(f"val has {len(val_ids):,} tokens")
 
@@ -52,7 +52,7 @@ train_ids.tofile(os.path.join(os.path.dirname(__file__), 'train.bin'))
 val_ids.tofile(os.path.join(os.path.dirname(__file__), 'val.bin'))
 
 # daha sonra kodlama/kod çözme işlemlerinde yardımcı olması için meta bilgileri de kaydet
-meta = {
+meta = { # eğitim ve örnekleme sırasında kullanılacak sözlük meta verisi
     'vocab_size': vocab_size,
     'itos': itos,
     'stoi': stoi,

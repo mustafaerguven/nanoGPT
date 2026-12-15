@@ -1,8 +1,8 @@
 # temel gpt2 modelini değerlendir
 # n_layer=36, n_head=20, n_embd=1280
 # 774M parametre
-batch_size = 8
+batch_size = 8 # değerlendirme sırasında paralel işlenecek örnek sayısı
 eval_iters = 500 # iyi bir tahmin elde etmek için daha fazla iterasyon kullan
-eval_only = True
-wandb_log = False
-init_from = 'gpt2-large'
+eval_only = True # eğitim yapmadan yalnızca değerlendirme çalıştırmak için True
+wandb_log = False # Weights & Biases günlüğünü devre dışı bırak
+init_from = 'gpt2-large' # değerlendirilecek ön-eğitimli GPT-2 Large model varyantı
