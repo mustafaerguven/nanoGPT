@@ -61,6 +61,20 @@ Ayrık token kimliklerini (sözlükteki her parçaya karşılık gelen benzersiz
 - **`wpe` (Word Position Embedding):** Dizideki her pozisyonu (`0` ile `block_size - 1` arası) `n_embd` boyutlu bir vektöre eşler; böylece model kelimelerin sırasını öğrenir.
 - **`n_embd`:** Her token temsilinin vektör uzunluğudur (ör. GPT-2 124M için `768`).
 - **Neden ikisi de gereklidir?** Transformer tüm tokenları aynı anda (paralel) işlediği için doğal olarak sıra bilgisinden yoksundur. Token ID kelimenin sözlükteki sabit *"kimliği"*, sıra konumu ise cümledeki *"adresi"*dir. Konum bilgisi olmasaydı model `"Ali Veli'yi aradı"` ile `"Veli Ali'yi aradı"` cümlelerini ayırt edemezdi. `model.py` içinde `tok_emb + pos_emb` toplanarak modele hem *ne* söylendiği hem de *hangi sırayla* söylendiği birlikte verilir.
+- **Modellere göre vektör uzunlukları (`n_embd` / `hidden_size`):** Modelin kapasitesi büyüdükçe her tokenı temsil eden vektörün boyutu da büyür:
+
+| Model / Aile | Vektör Uzunluğu (`n_embd`) | Not |
+| :--- | :--- | :--- |
+| `shakespeare_char` (nanoGPT) | `384` *(CPU: `128`)* | Hızlı denemeler için küçük boyut |
+| BERT (`bert-base-uncased`) | `768` | Base kodlayıcı boyutu |
+| GPT-2 (`124M` / `Medium` / `Large` / `XL`) | `768` / `1.024` / `1.280` / `1.600` | `model.py` içinde tanımlı 4 varyant |
+| Qwen 2.5 (`7B`) | `3.584` | `Qwen2.5-7B` (`Qwen3-8B`: `4.096`) |
+| Gemma 2 (`9B` / `27B`) | `3.584` / `4.608` | `Gemma 2` ailesi |
+| LLaMA / LLaMA 2 (`7B` / `13B` / `70B`) | `4.096` / `5.120` / `8.192` | `Mistral 7B`: `4.096` |
+| Llama 3 (`8B` / `70B` / `405B`) | `4.096` / `8.192` / `16.384` | Açık ağırlıklı büyük ölçekler |
+| **Bilge-9B-Base** *(TÜBİTAK BİLGEM)* | `4.096` | `144.000 × 4.096` gömme matrisi |
+| **Bilge-27B / Translate** *(Gemma 3 tabanlı)* | `5.376` | Gemma 3 27B mimarisi |
+| GPT-3 (`175B`) | `12.288` | Büyük ölçekli klasik GPT |
 
 ### 5. Ağırlık ve Parametre (`weight`, `parameter`)
 Yapay sinir ağının katmanlarındaki öğrenilebilir sayısal katsayılardır; modelin *"öğrendiği"* tüm bilgi bu sayıların (matris ve vektörlerin) değerlerinde saklanır.
