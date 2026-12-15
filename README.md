@@ -1,6 +1,8 @@
 
 # nanoGPT
 
+> **Çatallama (Fork) Hakkında:** Bu depo, [karpathy/nanoGPT](https://github.com/karpathy/nanoGPT) projesinin Türkçe öğrenim ve inceleme amacıyla **15 Aralık 2026** tarihinde çatallanmış (fork) bir sürümüdür. Kod tabanının daha kolay anlaşılabilmesi için dokümantasyon, kod içi açıklamalar ve değişken tanımları Türkçeye çevrilmiş ve açıklayıcı Türkçe yorumlarla zenginleştirilmiştir.
+
 ![nanoGPT](assets/nanogpt.jpg)
 
 
