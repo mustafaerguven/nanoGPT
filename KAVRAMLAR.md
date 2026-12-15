@@ -55,7 +55,7 @@ Modelin tek bir ileri geçişte aynı anda görebildiği ve bir sonraki tokenı 
 | **Bilge-27B / Translate** *(Gemma 3 tabanlı)* | `131.072` *(128K)* | RoPE (Gemma 3 mimarisi) |
 
 ### 4. Gömme (`Embedding`, `wte`, `wpe`, `n_embd`)
-Ayrık token kimliklerini ve sıra konumlarını modelin işleyebileceği sürekli vektör uzayına dönüştürür:
+Ayrık token kimliklerini (sözlükteki her parçaya karşılık gelen benzersiz sayısal ID'ler; ör. `"merhaba"` → `1542`) ve sıra konumlarını (tokenın dizi içindeki kaçıncı pozisyonda yer aldığı; `0, 1, 2, ...`) modelin işleyebileceği sürekli vektör uzayına dönüştürür:
 - **`wte` (Word Token Embedding):** Her token ID'sini `n_embd` boyutlu bir vektöre eşleyen arama tablosu (`nn.Embedding(vocab_size, n_embd)`).
 - **`wpe` (Word Position Embedding):** Dizideki her pozisyonu (`0` ile `block_size - 1` arası) `n_embd` boyutlu bir vektöre eşler; böylece model kelimelerin sırasını öğrenir.
 - **`n_embd`:** Her token temsilinin vektör uzunluğudur (ör. GPT-2 124M için `768`).
