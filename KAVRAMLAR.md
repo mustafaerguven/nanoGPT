@@ -37,6 +37,22 @@ Modelin tanıyabildiği toplam benzersiz token sayısıdır.
 Modelin tek bir ileri geçişte aynı anda görebildiği ve bir sonraki tokenı tahmin ederken dikkate alabildiği maksimum token sayısıdır (bağlam penceresi).
 - Varsayılan GPT-2 ayarında `1024`, hızlı Shakespeare denemelerinde `256` (CPU'da `64`) olarak ayarlanır.
 - Bellek ve hesaplama maliyeti `block_size` ile karesel olarak ($O(T^2)$) artar.
+- **Diğer modellerden örnekler:** Konum kodlama yöntemlerinin gelişmesiyle (ör. öğrenilen konum gömmeden RoPE ve YaRN ölçeklemeye geçiş) bağlam uzunlukları yüz binlerce tokena ulaşmıştır:
+
+| Model / Aile | Bağlam Uzunluğu (Token) | Konum Kodlama / Not |
+| :--- | :--- | :--- |
+| `shakespeare_char` (nanoGPT) | `256` *(CPU: `64`)* | Öğrenilen konum gömmesi (`wpe`) |
+| BERT (`bert-base-uncased`) | `512` | Öğrenilen konum gömmesi |
+| GPT-2 / GPT-3 | `1.024` / `2.048` | Öğrenilen konum gömmesi |
+| LLaMA / LLaMA 2 | `2.048` / `4.096` | RoPE |
+| Mistral 7B | `8.192` *(v0.2: `32.768`)* | RoPE (Sliding Window Attention) |
+| Gemma / Gemma 2 | `8.192` | RoPE |
+| GPT-3.5 / GPT-4 | `4.096`–`32.768` *(Turbo: `128.000`)* | Uzun bağlam sürümleriyle genişletildi |
+| **Bilge-9B-Base** *(TÜBİTAK BİLGEM)* | `40.960` *(~40K)* | RoPE (türev modellerde YaRN ile `163.840`'a çıkarılabiliyor) |
+| Llama 3 / 3.1 & 3.2 | `8.192` / `131.072` *(128K)* | RoPE (Llama 3.1+ ile 128K'ya çıkarıldı) |
+| Qwen 2 / Qwen 2.5 | `32.768`–`131.072` *(128K)* | RoPE + YARN / Dual Chunk Attention |
+| GPT-4o | `128.000` | Tek seferde ~300 sayfa metin kapasitesi |
+| **Bilge-27B / Translate** *(Gemma 3 tabanlı)* | `131.072` *(128K)* | RoPE (Gemma 3 mimarisi) |
 
 ### 4. Gömme (`Embedding`, `wte`, `wpe`, `n_embd`)
 Ayrık token kimliklerini ve sıra konumlarını modelin işleyebileceği sürekli vektör uzayına dönüştürür:
