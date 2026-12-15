@@ -1,9 +1,9 @@
 
-# tiny shakespeare, character-level
+# tiny shakespeare, karakter düzeyinde
 
-Tiny shakespeare, of the good old char-rnn fame :) Treated on character-level.
+Eski güzel char-rnn şöhretinden Tiny shakespeare :) Karakter düzeyinde işlenmiştir.
 
-After running `prepare.py`:
+`prepare.py` çalıştırıldıktan sonra:
 
-- train.bin has 1,003,854 tokens
-- val.bin has 111,540 tokens
+- train.bin 1,003,854 token içerir
+- val.bin 111,540 token içerir

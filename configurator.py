@@ -1,17 +1,17 @@
 """
-Poor Man's Configurator. Probably a terrible idea. Example usage:
+Basit Yapılandırıcı (Poor Man's Configurator). Muhtemelen kötü bir fikir. Örnek kullanım:
 $ python train.py config/override_file.py --batch_size=32
-this will first run config/override_file.py, then override batch_size to 32
+bu komut önce config/override_file.py dosyasını çalıştırır, ardından batch_size değerini 32 ile geçersiz kılar
 
-The code in this file will be run as follows from e.g. train.py:
+Bu dosyadaki kod örneğin train.py içinden şu şekilde çalıştırılır:
 >>> exec(open('configurator.py').read())
 
-So it's not a Python module, it's just shuttling this code away from train.py
-The code in this script then overrides the globals()
+Yani bu bir Python modülü değildir, yalnızca bu kodu train.py dosyasından uzaklaştırmak içindir.
+Bu betikteki kod daha sonra globals() sözlüğünü geçersiz kılar.
 
-I know people are not going to love this, I just really dislike configuration
-complexity and having to prepend config. to every single variable. If someone
-comes up with a better simple Python solution I am all ears.
+İnsanların bunu sevmeyeceğini biliyorum, ancak yapılandırma karmaşıklığından ve
+her değişkenin başına config. eklemekten gerçekten hoşlanmıyorum. Biri daha iyi
+ve basit bir Python çözümü bulursa dinlemeye hazırım.
 """
 
 import sys
@@ -19,7 +19,7 @@ from ast import literal_eval
 
 for arg in sys.argv[1:]:
     if '=' not in arg:
-        # assume it's the name of a config file
+        # bunun bir yapılandırma dosyasının adı olduğunu varsay
         assert not arg.startswith('--')
         config_file = arg
         print(f"Overriding config with {config_file}:")
@@ -27,20 +27,20 @@ for arg in sys.argv[1:]:
             print(f.read())
         exec(open(config_file).read())
     else:
-        # assume it's a --key=value argument
+        # bunun bir --anahtar=değer argümanı olduğunu varsay
         assert arg.startswith('--')
         key, val = arg.split('=')
         key = key[2:]
         if key in globals():
             try:
-                # attempt to eval it it (e.g. if bool, number, or etc)
+                # değerlendirmeyi (eval) dene (örn. bool, sayı vb. ise)
                 attempt = literal_eval(val)
             except (SyntaxError, ValueError):
-                # if that goes wrong, just use the string
+                # hata verirse, doğrudan string olarak kullan
                 attempt = val
-            # ensure the types match ok
+            # türlerin uyuştuğundan emin ol
             assert type(attempt) == type(globals()[key])
-            # cross fingers
+            # şansımızı deneyelim
             print(f"Overriding: {key} = {attempt}")
             globals()[key] = attempt
         else:

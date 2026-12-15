@@ -1,9 +1,9 @@
 
 # tiny shakespeare
 
-Tiny shakespeare, of the good old char-rnn fame :)
+Eski güzel char-rnn şöhretinden Tiny shakespeare :)
 
-After running `prepare.py`:
+`prepare.py` çalıştırıldıktan sonra:
 
-- train.bin has 301,966 tokens
-- val.bin has 36,059 tokens
+- train.bin 301,966 token içerir
+- val.bin 36,059 token içerir
