@@ -76,6 +76,12 @@ Ayrık token kimliklerini (sözlükteki her parçaya karşılık gelen benzersiz
 | **Bilge-27B / Translate** *(Gemma 3 tabanlı)* | `5.376` | Gemma 3 27B mimarisi |
 | GPT-3 (`175B`) | `12.288` | Büyük ölçekli klasik GPT |
 
+- **`nanoGPT` içinde vektör, matris ve tensör olarak nasıl görünür?** (`n_embd = 768` örneğiyle):
+  - **Tek bir token:** `(768,)` şeklinde **1 boyutlu bir vektördür**.
+  - **Gömme tablosu (`wte`):** `50.304` tokenın her biri için `768` uzunluğunda bir vektör sakladığından `(50304, 768)` boyutunda **2 boyutlu bir matristir**.
+  - **Doğrusal katmanlar (`c_proj`, `c_fc`):** `768` uzunluğundaki vektörle çarpılabilmeleri için `(768, 768)` veya `(768, 3072)` boyutunda **ağırlık matrisleridir**.
+  - **Eğitim sırasındaki veri (`x`):** `batch_size = 12` ve `block_size = 1024` olduğunda, modelin içinde akan veri `(12, 1024, 768)` boyutunda **3 boyutlu bir tensördür**.
+
 ### 5. Ağırlık ve Parametre (`weight`, `parameter`)
 Yapay sinir ağının katmanlarındaki öğrenilebilir sayısal katsayılardır; modelin *"öğrendiği"* tüm bilgi bu sayıların (matris ve vektörlerin) değerlerinde saklanır.
 - **Parametre Sayısı:** Modeldeki tüm ağırlıkların (ve varsa `bias` değerlerinin) toplam adedidir (`model.py` içindeki `get_num_params()`). Örneğin **GPT-2 (124M)** dendiğinde modelin içinde yaklaşık 124 milyon adet ayarlanabilir sayı bulunur.
