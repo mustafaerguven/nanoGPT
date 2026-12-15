@@ -15,6 +15,21 @@ Dil modelleri ham metni doğrudan değil, sayısal kimliklere (token ID) dönü�
 Modelin tanıyabildiği toplam benzersiz token sayısıdır.
 - Karakter düzeyindeki küçük veri setlerinde birkaç onluk bir değerken, GPT-2 BPE için gerçek değer `50257`'dir.
 - `model.py` ve `train.py` içinde sıfırdan eğitim yapılırken GPU donanım verimliliği (tensör çekirdeklerinin 64'ün katlarıyla daha hızlı çalışması) için `50304` değerine yuvarlanır.
+- **Diğer modellerden örnekler:** Modern modellerde çok dilli desteği ve kod verimliliğini artırmak için sözlük boyutları giderek büyümüştür:
+
+| Model / Aile | `vocab_size` | Tokenizasyon Yöntemi |
+| :--- | :--- | :--- |
+| `shakespeare_char` (nanoGPT) | `65` | Karakter düzeyi |
+| BERT (`bert-base-uncased`) | `30.522` | WordPiece |
+| LLaMA / LLaMA 2 & Mistral 7B | `32.000` | BPE (SentencePiece) |
+| GPT-2 / GPT-3 | `50.257` | Bayt düzeyi BPE (`gpt2`) |
+| GPT-3.5 / GPT-4 | `100.277` | Bayt düzeyi BPE (`cl100k_base`) |
+| Llama 3 / 3.1 / 3.2 | `128.256` | BPE (`tiktoken` tabanlı) |
+| Qwen 2 / Qwen 2.5 | `~151.936` | Bayt düzeyi BPE |
+| GPT-4o | `~200.019` | Bayt düzeyi BPE (`o200k_base`) |
+| Gemma / Gemma 2 | `256.000` | BPE (SentencePiece) |
+
+*(Büyük sözlük aynı metni daha az tokenla ifade ederek çıkarımı hızlandırır; ancak gömme `wte` ve çıkış `lm_head` katmanlarındaki parametre/VRAM maliyetini artırır.)*
 
 ### 3. Bağlam Uzunluğu / Blok Boyutu (`block_size`)
 Modelin tek bir ileri geçişte aynı anda görebildiği ve bir sonraki tokenı tahmin ederken dikkate alabildiği maksimum token sayısıdır (bağlam penceresi).
