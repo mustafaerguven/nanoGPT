@@ -1,0 +1,165 @@
+# nanoGPT Kavramlar Rehberi
+
+Bu doküman, [README.md](README.md) ve kod tabanında (`model.py`, `train.py`, `sample.py`, `bench.py`) geçen teknik kavramları **en temel ve en sık kullanılandan daha az geçen ve ileri düzeye doğru** sıralı bir şekilde açıklar.
+
+---
+
+## 1. En Temel ve En Sık Geçen Kavramlar (Veri ve Modelin Yapı Taşları)
+
+### 1. Token ve Tokenizasyon (`token`, `BPE`, `tiktoken`, `stoi`/`itos`)
+Dil modelleri ham metni doğrudan değil, sayısal kimliklere (token ID) dönüştürülmüş dizileri işler.
+- **Karakter Düzeyi (`stoi` / `itos`):** Her benzersiz karakter bir tam sayıya eşlenir (`stoi`: string-to-int, `itos`: int-to-string). `shakespeare_char` veri setinde kullanılır ve `meta.pkl` dosyasında saklanır.
+- **BPE (Byte-Pair Encoding) / `tiktoken`:** Sık geçen karakter gruplarını veya alt-kelimeleri tek bir token olarak birleştiren verimli yöntemdir. OpenAI'ın GPT-2 modelleri ve `openwebtext` veri seti `tiktoken` kütüphanesi ile GPT-2 BPE kodlamasını kullanır.
+
+### 2. Sözlük Boyutu (`vocab_size`)
+Modelin tanıyabildiği toplam benzersiz token sayısıdır.
+- Karakter düzeyindeki küçük veri setlerinde birkaç onluk bir değerken, GPT-2 BPE için gerçek değer `50257`'dir.
+- `model.py` ve `train.py` içinde sıfırdan eğitim yapılırken GPU donanım verimliliği (tensör çekirdeklerinin 64'ün katlarıyla daha hızlı çalışması) için `50304` değerine yuvarlanır.
+
+### 3. Bağlam Uzunluğu / Blok Boyutu (`block_size`)
+Modelin tek bir ileri geçişte aynı anda görebildiği ve bir sonraki tokenı tahmin ederken dikkate alabildiği maksimum token sayısıdır (bağlam penceresi).
+- Varsayılan GPT-2 ayarında `1024`, hızlı Shakespeare denemelerinde `256` (CPU'da `64`) olarak ayarlanır.
+- Bellek ve hesaplama maliyeti `block_size` ile karesel olarak ($O(T^2)$) artar.
+
+### 4. Gömme (`Embedding`, `wte`, `wpe`, `n_embd`)
+Ayrık token kimliklerini ve sıra konumlarını modelin işleyebileceği sürekli vektör uzayına dönüştürür:
+- **`wte` (Word Token Embedding):** Her token ID'sini `n_embd` boyutlu bir vektöre eşleyen arama tablosu (`nn.Embedding(vocab_size, n_embd)`).
+- **`wpe` (Word Position Embedding):** Dizideki her pozisyonu (`0` ile `block_size - 1` arası) `n_embd` boyutlu bir vektöre eşler; böylece model kelimelerin sırasını öğrenir.
+- **`n_embd`:** Her token temsilinin vektör uzunluğudur (ör. GPT-2 124M için `768`).
+
+### 5. Yığın ve Yığın Boyutu (`batch`, `batch_size`, `micro-batch`)
+Modelin tek bir adımda paralel olarak işlediği girdi-hedef dizi çifti sayısıdır. `get_batch()` fonksiyonu veri setinden rastgele `batch_size` adet `block_size` uzunluğunda parça (`X`) ve bir token sağa kaydırılmış hedefler (`Y`) üretir. Gradyan biriktirme kullanıldığında `batch_size`, her mikro adımdaki **micro-batch** boyutunu ifade eder.
+
+### 6. Transformer Bloğu ve Katman Sayısı (`Block`, `n_layer`)
+GPT mimarisinin temel tekrar eden yapı taşıdır (`model.py` içindeki `Block` sınıfı). Her blok sırasıyla bir `LayerNorm`, bir `CausalSelfAttention`, ikinci bir `LayerNorm` ve bir `MLP` katmanından oluşur. `n_layer`, modelde üst üste kaç adet `Block` bulunduğunu belirler (ör. GPT-2 124M'de `12`, GPT-2 XL'de `48`).
+
+---
+
+## 2. Mimari ve İleri Geçiş (Forward Pass) Kavramları
+
+### 7. Nedensel Öz-Dikkat (`CausalSelfAttention`, `n_head`, `Q/K/V`)
+Dizideki her tokenın kendisinden önceki tokenlarla ne kadar ilişki kuracağını hesaplayan mekanizmadır:
+- **`Q` (Query - Sorgu), `K` (Key - Anahtar), `V` (Value - Değer):** Girdi vektörlerinden `c_attn` doğrusal katmanı ile üretilen üç projeksiyondur.
+- **`n_head` (Dikkat Başlığı Sayısı):** `n_embd` boyutu `n_head` adet paralel başlığa bölünür; her başlık farklı dilsel ilişkilere odaklanabilir.
+- **Nedensel Maske (Causal Mask):** Bir tokenın yalnızca kendisini ve solundaki (geçmişteki) tokenları görmesini sağlar; gelecekteki tokenların dikkat skorları `-inf` yapılarak sıfırlanır.
+
+### 8. Çok Katmanlı Algılayıcı (`MLP`, `c_fc`, `GELU`, `c_proj`)
+Dikkat katmanından sonra her token pozisyonuna bağımsız olarak uygulanan ileri beslemeli yapay sinir ağıdır:
+- `c_fc` katmanı boyutu `n_embd` değerinden `4 * n_embd` değerine genişletir.
+- **`GELU` (Gaussian Error Linear Unit):** Doğrusal olmayan aktivasyon fonksiyonu uygulanır.
+- `c_proj` katmanı boyutu tekrar `n_embd` değerine indirir.
+
+### 9. Katman Normalizasyonu ve Sapma (`LayerNorm`, `bias`)
+- **`LayerNorm`:** Her token vektörünün kendi içindeki ortalama ve varyansını normalize ederek eğitimi kararlı hale getirir. nanoGPT, GPT-2 gibi **Pre-LN** (dikkat ve MLP'den *önce* normalizasyon) yapısını kullanır.
+- **`bias`:** `Linear` ve `LayerNorm` katmanlarındaki öğrenilebilir kaydırma terimidir. `bias=False` yapmak modern modellerde biraz daha hızlı ve hafifçe daha iyi sonuç verir; ancak resmi GPT-2 ağırlıklarını yüklerken `bias=True` zorunludur.
+
+### 10. Artık Bağlantılar (Residual Connections)
+`Block.forward` içinde görülen `x = x + self.attn(...)` ve `x = x + self.mlp(...)` yapısıdır. Katman girdisinin doğrudan çıktıya eklenmesi, derin ağlarda gradyanların geriye doğru kaybolmadan akmasını sağlar.
+
+### 11. Logitler ve Çıkış Katmanı (`logits`, `lm_head`)
+- **`lm_head`:** Son Transformer bloğunun ve `ln_f` normalizasyonunun çıktısını `n_embd` boyutundan `vocab_size` boyutuna dönüştüren doğrusal katmandır.
+- **`logits`:** Sözlükteki her token için üretilen ham, normalize edilmemiş tahmin skorlarıdır. Çıkarım sırasında optimizasyon için yalnızca dizinin en son pozisyonu (`x[:, [-1], :]`) için hesaplanır.
+
+### 12. Ağırlık Paylaşımı (Weight Tying)
+`model.py` içinde `self.transformer.wte.weight = self.lm_head.weight` satırıyla girişteki token gömme matrisi ile çıkıştaki `lm_head` ağırlık matrisi aynı belleği paylaşır. Bu yöntem toplam parametre sayısını azaltır ve genellikle dil modelleme performansını artırır.
+
+---
+
+## 3. Eğitim, Optimizasyon ve Kayıp Kavramları
+
+### 13. Kayıp Fonksiyonu ve Çapraz Entropi (`loss`, `cross_entropy`, `train loss` / `val loss`)
+Modelin ürettiği `logits` ile gerçek bir sonraki token (`targets`) arasındaki hatayı ölçmek için `F.cross_entropy` kullanılır.
+- **`train loss`:** Eğitim verisi üzerindeki hata.
+- **`val loss`:** Modelin eğitim sırasında görmediği doğrulama verisi (`val.bin`) üzerindeki hata; ezberlemeyi (overfitting) takip etmek için kullanılır.
+
+### 14. İterasyon ve Eğitim Döngüsü (`iter_num`, `max_iters`, `eval_interval`, `eval_iters`)
+- **`iter_num`:** Tamamlanan optimizasyon adımı sayacı (`max_iters` sınırına kadar devam eder).
+- **`eval_interval`:** Kaç iterasyonda bir `estimate_loss()` çağrılarak `train` ve `val` kayıplarının ölçüleceğini belirler.
+- **`eval_iters`:** Kayıp tahmininin gürültüsünü azaltmak için her değerlendirmede ortalaması alınan yığın sayısıdır.
+
+### 15. Öğrenme Oranı ve Zamanlayıcı (`learning_rate`, `warmup_iters`, `lr_decay_iters`, `min_lr`)
+`train.py` içindeki `get_lr()` fonksiyonu **Isınmalı Kosinüs Düşüşü (Cosine Decay with Warmup)** uygular:
+- **`warmup_iters`:** İlk adımlarda öğrenme oranı `0`'dan `learning_rate` değerine doğrusal olarak çıkarılır (eğitimin başında ani sıçramaları önler).
+- **`lr_decay_iters` & `min_lr`:** Isınma sonrasında öğrenme oranı bir kosinüs eğrisi boyunca `min_lr` değerine kadar kademeli olarak düşürülür.
+
+### 16. AdamW Optimize Edicisi (`AdamW`, `weight_decay`, `beta1`, `beta2`, `fused`)
+Ağırlıkları gradyanlara göre güncelleyen standart optimize edicidir (`configure_optimizers`):
+- **`weight_decay`:** Aşırı büyüyen ağırlıkları cezalandıran L2 düzenlileştirme katsayısıdır. Yalnızca 2 boyutlu ve üzeri tensörlere (matris çarpımları ve gömmeler) uygulanır; 1 boyutlu `bias` ve `LayerNorm` parametrelerine uygulanmaz.
+- **`beta1`, `beta2`:** Birinci (momentum) ve ikinci moment hareketli ortalama katsayıları (`0.9` ve `0.95`).
+- **`fused`:** CUDA üzerinde birden fazla çekirdek işlemini tek bir hızlı çekirdekte birleştiren PyTorch optimizasyonu.
+
+### 17. Düzenlileştirme (`dropout`)
+Eğitim sırasında ağdaki nöron çıktılarının rastgele bir oranını sıfırlayarak modelin eğitim verisini ezberlemesini önler. Büyük veri setlerinde ön-eğitim yaparken genellikle `0.0`, küçük veri setlerinde ince ayar yaparken `0.1` veya `0.2` civarında kullanılır. Çıkarım (`model.eval()`) sırasında otomatik olarak devre dışı kalır.
+
+### 18. Gradyan Biriktirme (`gradient_accumulation_steps`)
+Tek bir GPU belleğine sığmayan büyük yığın boyutlarını simüle etmek için kullanılır. Ağırlıklar güncellenmeden önce `gradient_accumulation_steps` kadar mikro-adım boyunca ileri/geri geçiş yapılır ve gradyanlar toplanır (kayıp bu sayıya bölünerek ölçeklenir).
+
+### 19. Gradyan Kırpma (`grad_clip`)
+Eğitim sırasında nadiren oluşabilen aşırı büyük gradyanların (gradient explosion) ağırlıkları bozmasını önlemek için gradyanların toplam normunu belirli bir eşik değerle (varsayılan `1.0`) sınırlar (`clip_grad_norm_`).
+
+### 20. Kontrol Noktası ve Durum Sözlüğü (`checkpoint`, `ckpt.pt`, `out_dir`, `init_from`, `state_dict`)
+- **`state_dict`:** Modelin veya optimize edicinin tüm öğrenilebilir parametrelerini ve durumlarını içeren Python sözlüğü.
+- **`ckpt.pt` / `out_dir`:** Eğitim sırasında en iyi doğrulama kaybı elde edildiğinde (veya `always_save_checkpoint=True` ise her değerlendirmede) `out_dir` dizinine kaydedilen kontrol noktası dosyası.
+- **`init_from`:** Eğitimin veya örneklemenin başlangıç modunu belirler: `'scratch'` (sıfırdan), `'resume'` (`ckpt.pt` dosyasından devam) veya `'gpt2*'` (OpenAI ön-eğitimli ağırlıkları).
+
+---
+
+## 4. Ön-Eğitim, İnce Ayar ve Çıkarım (Örnekleme) Kavramları
+
+### 21. Ön-Eğitim (`pretraining` / `scratch`) ve İnce Ayar (`finetuning`)
+- **Ön-Eğitim:** Modelin OpenWebText gibi büyük ve genel bir metin derlemi üzerinde sıfırdan eğitilerek dilin yapısını öğrenmesi.
+- **İnce Ayar:** Ön-eğitimli bir modelin (`init_from='gpt2*'`) daha küçük ve spesifik bir veri seti (ör. Shakespeare) üzerinde çok daha düşük bir öğrenme oranı ve daha az iterasyonla özelleştirilmesi.
+
+### 22. Temel Değerler ve Alan Farkı (`baselines`, `domain gap`)
+- **Baselines:** OpenAI'ın yayınladığı GPT-2 modellerinin (`124M`, `350M`, `774M`, `1558M`) OpenWebText üzerindeki değerlendirme kayıpları referans (temel değer) olarak kullanılır.
+- **Domain Gap:** Orijinal GPT-2 kapalı *WebText* veri seti üzerinde eğitildiği için, açık yeniden üretim olan *OpenWebText* üzerinde doğrudan değerlendirildiğinde (`3.11` val loss) bir alan farkı görülür; kısa bir ince ayar ile bu kayıp `~2.85` seviyesine iner.
+
+### 23. Çıkarım ve Otoregresif Üretim (`inference`, `sampling`, `generate`, `prompt`)
+`sample.py` içinde yürütülen metin üretme sürecidir:
+- Model `model.eval()` moduna alınır ve bellek tasarrufu için `torch.no_grad()` içinde çalıştırılır.
+- Kullanıcıdan alınan başlangıç metni (`start` / `prompt`) kodlanır ve `model.generate()` her adımda tek bir yeni token tahmin edip dizinin sonuna ekleyerek (`max_new_tokens` kadar) otoregresif üretim yapar.
+
+### 24. Softmax, Sıcaklık ve Top-K Örnekleme (`F.softmax`, `temperature`, `top_k`)
+Üretim sırasında bir sonraki tokenın nasıl seçileceğini kontrol eden parametrelerdir:
+- **`F.softmax`:** Ham `logits` değerlerini toplamı `1` olan olasılık dağılımına çevirir.
+- **`temperature`:** Logitleri bölerek dağılımın keskinliğini ayarlar. `< 1.0` değerler modeli daha tutarlı/deterministik, `> 1.0` değerler daha yaratıcı/rastgele yapar.
+- **`top_k`:** Yalnızca en yüksek olasılığa sahip `k` adet tokenı tutar, geri kalanların olasılığını sıfırlar (`-inf` atayarak); böylece modelin çok düşük olasılıklı anlamsız tokenlar seçmesini engeller.
+
+---
+
+## 5. Donanım, Performans ve İleri Düzey Sistem Kavramları
+
+### 25. Hesaplama Cihazları (`device`: `cuda`, `cpu`, `mps`)
+Modelin ve tensörlerin çalıştırılacağı donanımı seçer: NVIDIA GPU'lar için `'cuda'`, standart işlemci için `'cpu'`, Apple Silicon Mac'lerdeki GPU hızlandırması için `'mps'` (Metal Performance Shaders).
+
+### 26. Karma Hassasiyet ve Veri Tipleri (`dtype`, `float32`, `bfloat16`, `float16`, `TF32`, `autocast`, `GradScaler`)
+Eğitimi hızlandırmak ve VRAM kullanımını düşürmek için kullanılan sayısal hassasiyet ayarlarıdır:
+- **`torch.amp.autocast`:** İşlemleri otomatik olarak uygun hassasiyette çalıştırır (`bfloat16` modern A100 gibi GPU'larda geniş dinamik aralık sunar; `float16` daha eski GPU'larda kullanılır).
+- **`GradScaler`:** `float16` kullanılırken çok küçük gradyanların sıfıra yuvarlanmasını (underflow) önlemek için kaybı ölçekler.
+- **`TF32`:** Ampere ve sonrası NVIDIA GPU'larda matris çarpımlarını hızlandıran donanım formatıdır.
+
+### 27. PyTorch 2.0 Derleme (`torch.compile`)
+PyTorch 2.0 ile gelen bu özellik, Python model kodunu optimize edilmiş düşük seviyeli makine/GPU koduna derleyerek tek satırla önemli bir hız artışı sağlar (ör. iterasyon süresini ~250ms'den ~135ms'ye düşürür). Desteklenmeyen ortamlarda `--compile=False` ile kapatılabilir.
+
+### 28. Flash Attention (`scaled_dot_product_attention`)
+PyTorch 2.0+ içinde yer alan `F.scaled_dot_product_attention` fonksiyonunu kullanarak dikkat matrisini GPU'nun yavaş ana belleğine (HBM) yazmadan hızlı SRAM üzerinde hesaplar; hem hızı artırır hem de bellek kullanımını ciddi ölçüde düşürür.
+
+### 29. Dağıtık Veri Paralelliği (`DDP`, `torchrun`, `nccl`, `RANK`, `WORLD_SIZE`)
+Modeli birden fazla GPU veya birden fazla sunucu düğümü (node) üzerinde paralel eğitmek için kullanılır:
+- **`torchrun`:** Çoklu GPU/düğüm süreçlerini başlatan araçtır.
+- **`nccl`:** NVIDIA GPU'lar arası hızlı iletişim arka ucudur (`backend`). Infiniband olmayan sistemlerde `NCCL_IB_DISABLE=1` gerekebilir.
+- **`RANK` / `LOCAL_RANK` / `WORLD_SIZE`:** Sırasıyla işlemin genel numarası, makinedeki yerel GPU numarası ve toplam GPU sayısıdır. Günlükleme ve checkpoint kaydetme işlerini yalnızca `ddp_rank == 0` olan `master_process` yapar.
+
+### 30. Bellek Eşlemeli Veri Okuma (`np.memmap`, `uint16`, `train.bin` / `val.bin`)
+OpenWebText gibi gigabaytlarca yer kaplayan veri setlerini RAM'e tamamen yüklemek yerine `np.memmap` ile doğrudan diskteki ikili dosyalardan (`uint16` tipinde) yalnızca ihtiyaç duyulan parçaları anlık olarak okur.
+
+### 31. Model FLOPs Kullanım Oranı (`MFU`, `estimate_mfu`)
+Modelin eğitim sırasında donanımın teorik maksimum işlem gücünün (örneğin NVIDIA A100 için `312 TFLOPS` bfloat16) yüzde kaçını verimli kullanabildiğini ölçen performans metriğidir.
+
+### 32. Model Cerrahisi ve Ağırlık Dönüşümü (`crop_block_size`, `Conv1D` → `Linear`)
+- **`crop_block_size`:** `1024` bağlam boyutuna sahip ön-eğitimli bir GPT-2 modelinin konum gömmelerini (`wpe`) ve dikkat maskelerini keserek daha küçük bir `block_size` ile çalışacak şekilde uyarlanmasıdır.
+- **`Conv1D` → `Linear` Transpozu:** Hugging Face/OpenAI GPT-2 ağırlıkları `Conv1D` formatında saklandığı için `from_pretrained` sırasında bu ağırlıkların transpozu (`.t()`) alınarak standart PyTorch `nn.Linear` katmanlarına kopyalanır.
+
+### 33. Profilleme ve Günlükleme (`torch.profiler`, `wandb`, `bench.py`)
+- **`bench.py` ve `torch.profiler`:** Eğitim döngüsünün karmaşıklığı olmadan modelin iterasyon hızını, MFU değerini ve CPU/CUDA darboğazlarını ölçmek için kullanılır.
+- **`wandb` (Weights & Biases):** Eğitim boyunca `train/loss`, `val/loss`, öğrenme oranı (`lr`) ve `mfu` gibi metrikleri görselleştirmek için isteğe bağlı kullanılan izleme aracıdır.
