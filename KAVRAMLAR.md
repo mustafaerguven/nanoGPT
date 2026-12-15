@@ -63,7 +63,18 @@ Ayrık token kimliklerini (sözlükteki her parçaya karşılık gelen benzersiz
 - **Neden ikisi de gereklidir?** Transformer tüm tokenları aynı anda (paralel) işlediği için doğal olarak sıra bilgisinden yoksundur. Token ID kelimenin sözlükteki sabit *"kimliği"*, sıra konumu ise cümledeki *"adresi"*dir. Konum bilgisi olmasaydı model `"Ali Veli'yi aradı"` ile `"Veli Ali'yi aradı"` cümlelerini ayırt edemezdi. `model.py` içinde `tok_emb + pos_emb` toplanarak modele hem *ne* söylendiği hem de *hangi sırayla* söylendiği birlikte verilir.
 
 ### 5. Yığın ve Yığın Boyutu (`batch`, `batch_size`, `micro-batch`)
-Modelin tek bir adımda paralel olarak işlediği girdi-hedef dizi çifti sayısıdır. `get_batch()` fonksiyonu veri setinden rastgele `batch_size` adet `block_size` uzunluğunda parça (`X`) ve bir token sağa kaydırılmış hedefler (`Y`) üretir. Gradyan biriktirme kullanıldığında `batch_size`, her mikro adımdaki **micro-batch** boyutunu ifade eder.
+Modelin ağırlıkları güncellemeden önce tek bir adımda paralel olarak işlediği girdi-hedef dizi çifti sayısıdır. Tek seferde tek bir metin parçası yerine bir yığın (batch) işlemek hem GPU'nun paralel işlem gücünden tam yararlanmayı sağlar hem de gradyan güncellemelerini daha kararlı hale getirir.
+
+- **`X` (Girdi) ve `Y` (Hedef) Nasıl Oluşur?**
+  `train.py` içindeki `get_batch()` fonksiyonu veri akışından rastgele `batch_size` adet başlangıç noktası seçer ve her birinden `block_size` uzunluğunda bir girdi (`X`) ile onun **1 token sağa kaydırılmış** halini hedef (`Y`) olarak alır.
+  - *Örnek (`batch_size = 2`, `block_size = 4`):* Veri akışımız `[10, 24, 53, 8, 91, 42, 7, ...]` olsun:
+    - 1. örnek (`i = 0`): `X[0] = [10, 24, 53, 8]` → `Y[0] = [24, 53, 8, 91]`
+    - 2. örnek (`i = 2`): `X[1] = [53, 8, 91, 42]` → `Y[1] = [8, 91, 42, 7]`
+  - Böylece hem `X` hem `Y` `(2, 4)` boyutunda bir tensör olur ve model tek adımda toplam `2 × 4 = 8` adet "bir sonraki tokenı tahmin et" örneği üzerinden öğrenir.
+- **`micro-batch` ve Efektif Yığın Boyutu:**
+  GPU belleği (VRAM) büyük bir yığını tek seferde almaya yetmediğinde `gradient_accumulation_steps` kullanılır. Bu durumda `batch_size`, her mikro adımda GPU'ya giren **micro-batch** boyutunu ifade eder.
+  - *`train.py` varsayılan GPT-2 örneği:* `batch_size = 12` (micro-batch), `block_size = 1024`, `gradient_accumulation_steps = 40` (`5 * 8`). Tek bir ağırlık güncellemesinde (`tokens_per_iter`) işlenen **efektif yığın boyutu**: `12 × 40 = 480` dizi, yani `480 × 1024 = 491.520` (~0,5 milyon) tokendir.
+- **Denge:** `batch_size` büyüdükçe VRAM kullanımı artar ancak eğitim daha kararlı ilerler; küçüldükçe VRAM ihtiyacı azalır fakat kayıp eğrisi daha gürültülü olur (ör. CPU denemelerinde `batch_size = 12`, `block_size = 64` kullanılır).
 
 ### 6. Transformer Bloğu ve Katman Sayısı (`Block`, `n_layer`)
 GPT mimarisinin temel tekrar eden yapı taşıdır (`model.py` içindeki `Block` sınıfı). Her blok sırasıyla bir `LayerNorm`, bir `CausalSelfAttention`, ikinci bir `LayerNorm` ve bir `MLP` katmanından oluşur. `n_layer`, modelde üst üste kaç adet `Block` bulunduğunu belirler (ör. GPT-2 124M'de `12`, GPT-2 XL'de `48`).
