@@ -25,9 +25,11 @@ Modelin tanıyabildiği toplam benzersiz token sayısıdır.
 | GPT-2 / GPT-3 | `50.257` | Bayt düzeyi BPE (`gpt2`) |
 | GPT-3.5 / GPT-4 | `100.277` | Bayt düzeyi BPE (`cl100k_base`) |
 | Llama 3 / 3.1 / 3.2 | `128.256` | BPE (`tiktoken` tabanlı) |
+| **Bilge-9B-Base** *(TÜBİTAK BİLGEM)* | `144.000` | Türkçe odaklı özel BPE (`PreTrainedTokenizerFast`) |
 | Qwen 2 / Qwen 2.5 | `~151.936` | Bayt düzeyi BPE |
 | GPT-4o | `~200.019` | Bayt düzeyi BPE (`o200k_base`) |
 | Gemma / Gemma 2 | `256.000` | BPE (SentencePiece) |
+| **Bilge-27B / Translate** *(Gemma 3 tabanlı)* | `262.208` | BPE (SentencePiece — Gemma 3 tokenizer) |
 
 *(Büyük sözlük aynı metni daha az tokenla ifade ederek çıkarımı hızlandırır; ancak gömme `wte` ve çıkış `lm_head` katmanlarındaki parametre/VRAM maliyetini artırır.)*
 
